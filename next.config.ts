@@ -37,6 +37,9 @@ if (customMediaBase) {
 }
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/*": ["./certs/global-bundle.pem"],
+  },
   serverExternalPackages: [
     "pino",
     "pino-pretty",

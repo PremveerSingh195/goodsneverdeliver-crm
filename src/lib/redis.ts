@@ -50,6 +50,13 @@ function getOrCreateRedis(): Redis {
 }
 
 export async function getReadyRedis(): Promise<Redis | null> {
+  const env = getServerEnv();
+  if (
+    env.IS_PRODUCTION &&
+    /^rediss?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(env.REDIS_URL)
+  ) {
+    return null;
+  }
   const client = getOrCreateRedis();
   if (client.status === "ready") {
     globalForRedis.crmRedisAvailable = true;
