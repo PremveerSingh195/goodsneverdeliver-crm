@@ -631,7 +631,7 @@ export class AdminService {
     let nextStatus: ProductStatus;
     switch (input.action) {
       case "APPROVE":
-        nextStatus = ProductStatus.APPROVED;
+        nextStatus = ProductStatus.PUBLISHED;
         break;
       case "REJECT":
         if (!input.reason || input.reason.trim().length < 3) {
@@ -654,8 +654,12 @@ export class AdminService {
         where: { id: productId },
         data: {
           status: nextStatus,
-          ...(nextStatus === ProductStatus.APPROVED
-            ? { approvedAt: new Date(), rejectionReason: null }
+          ...(nextStatus === ProductStatus.PUBLISHED
+            ? {
+                approvedAt: product.approvedAt ?? new Date(),
+                publishedAt: product.publishedAt ?? new Date(),
+                rejectionReason: null,
+              }
             : {}),
           ...(nextStatus === ProductStatus.REJECTED
             ? { rejectionReason: input.reason ?? null }
@@ -693,31 +697,28 @@ export class AdminService {
 
     if (
       product.seller &&
-      (nextStatus === ProductStatus.APPROVED ||
+      (nextStatus === ProductStatus.PUBLISHED ||
         nextStatus === ProductStatus.REJECTED)
     ) {
+      const isApproved = nextStatus === ProductStatus.PUBLISHED;
       await dispatchSellerNotification({
         sellerId: product.seller.id,
-        type:
-          nextStatus === ProductStatus.APPROVED
-            ? SellerNotificationType.PRODUCT_APPROVED
-            : SellerNotificationType.PRODUCT_REJECTED,
-        title:
-          nextStatus === ProductStatus.APPROVED
-            ? `Product approved: ${product.name}`
-            : `Product rejected: ${product.name}`,
-        message:
-          nextStatus === ProductStatus.APPROVED
-            ? "Your product passed review and can now be published to the storefront."
-            : `Reason: ${input.reason}`,
+        type: isApproved
+          ? SellerNotificationType.PRODUCT_APPROVED
+          : SellerNotificationType.PRODUCT_REJECTED,
+        title: isApproved
+          ? `Product approved & live: ${product.name}`
+          : `Product rejected: ${product.name}`,
+        message: isApproved
+          ? "Your product passed review and is now live on the storefront."
+          : `Reason: ${input.reason}`,
         linkUrl: `/seller/products/${product.id}`,
         alsoSendEmail: {
           to: product.seller.user.email,
           recipientName: product.seller.user.name,
-          subject:
-            nextStatus === ProductStatus.APPROVED
-              ? `Product Approved: ${product.name}`
-              : `Product Rejected: ${product.name}`,
+          subject: isApproved
+            ? `Product Approved & Published: ${product.name}`
+            : `Product Rejected: ${product.name}`,
         },
       });
     }

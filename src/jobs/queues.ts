@@ -138,6 +138,12 @@ export async function processCrmEmailPayload(
 ): Promise<void> {
   switch (data.type) {
     case "password-reset": {
+      if (!getServerEnv().IS_PRODUCTION) {
+        log.info(
+          { to: data.to, actionUrl: data.url },
+          "[DEV] CRM password reset URL"
+        );
+      }
       const rendered = renderPasswordResetEmail({
         name: data.name,
         url: data.url,

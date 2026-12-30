@@ -203,7 +203,7 @@ export class SellerProductService {
       input.submissionAction === "SUBMIT_FOR_REVIEW"
         ? requireModeration
           ? ProductStatus.PENDING_REVIEW
-          : ProductStatus.APPROVED
+          : ProductStatus.PUBLISHED
         : ProductStatus.DRAFT;
 
     const aggregateStock =
@@ -233,7 +233,9 @@ export class SellerProductService {
           seoTitle: input.seoTitle ?? null,
           seoDescription: input.seoDescription ?? null,
           approvedAt:
-            initialStatus === ProductStatus.APPROVED ? new Date() : null,
+            initialStatus === ProductStatus.PUBLISHED ? new Date() : null,
+          publishedAt:
+            initialStatus === ProductStatus.PUBLISHED ? new Date() : null,
           ...(input.images.length > 0
             ? {
                 images: {
@@ -333,7 +335,12 @@ export class SellerProductService {
       return product;
     });
 
-    await invalidateCrmDashboardCaches(sellerId);
+    await Promise.allSettled([
+      ...(created.status === ProductStatus.PUBLISHED
+        ? [invalidateStorefrontProductCaches(created.id, created.slug)]
+        : []),
+      invalidateCrmDashboardCaches(sellerId),
+    ]);
     await recordAuditLog({
       actorUserId,
       actorRole: AuditActorRole.SELLER,
@@ -371,7 +378,7 @@ export class SellerProductService {
     } else if (input.submissionAction === "SUBMIT_FOR_REVIEW") {
       nextStatus = requireModeration
         ? ProductStatus.PENDING_REVIEW
-        : ProductStatus.APPROVED;
+        : ProductStatus.PUBLISHED;
     } else if (input.submissionAction === "PUBLISH") {
       if (existing.status === ProductStatus.REJECTED) {
         throw new ForbiddenError(
@@ -652,7 +659,7 @@ export class SellerProductService {
       if (input.action === "SUBMIT_FOR_REVIEW") {
         targetStatus = requireModeration
           ? ProductStatus.PENDING_REVIEW
-          : ProductStatus.APPROVED;
+          : ProductStatus.PUBLISHED;
       } else if (input.action === "PUBLISH") {
         if (
           prod.status === ProductStatus.REJECTED ||

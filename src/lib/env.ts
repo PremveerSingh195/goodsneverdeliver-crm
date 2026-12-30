@@ -50,6 +50,8 @@ const serverEnvSchema = z.object({
     .string()
     .default("GoodsNeverDeliver <onboarding@resend.dev>"),
   PLATFORM_ADMIN_EMAIL: optionalString,
+  PLATFORM_ADMIN_PASSWORD: optionalString,
+  PLATFORM_ADMIN_NAME: optionalString,
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),

@@ -111,6 +111,10 @@ function createPrismaClient(): PrismaClient {
   const adapter = new PrismaPg(pool);
   const client = new PrismaClient({
     adapter,
+    transactionOptions: {
+      maxWait: 15000,
+      timeout: 30000,
+    },
     log: env.IS_DEVELOPMENT ? ["error", "warn"] : ["error"],
   });
 

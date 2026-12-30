@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { hashPassword } from "better-auth/crypto";
 import { ROUTES } from "@/constants/routes";
 import {
   AuditActorRole,
@@ -10,6 +11,7 @@ import {
   VerificationDocumentStatus,
 } from "@/generated/prisma/client";
 import { dispatchCrmEmail, dispatchSellerNotification } from "@/jobs/queues";
+import { auth } from "@/lib/auth";
 import { recordAuditLog } from "@/lib/audit";
 import { slugify } from "@/lib/crypto";
 import { getServerEnv, publicEnv } from "@/lib/env";
@@ -110,12 +112,47 @@ export class ApplicationService {
     }
 
     const applicationNumber = generateCode("APP");
+    const applicantPassword =
+      !resolvedUserId && input.password && input.password.length >= 8
+        ? input.password
+        : null;
+    const precomputedPasswordHash = applicantPassword
+      ? await hashPassword(applicantPassword)
+      : null;
 
     const created = await prisma.$transaction(async (tx) => {
+      let linkedUserId = resolvedUserId;
+      // Create a pending CUSTOMER user with hashed password for new applicants
+      // so they can sign in with their chosen password once an admin approves them.
+      // Never overwrite an existing user's password from this public endpoint.
+      if (!linkedUserId && precomputedPasswordHash) {
+        const newUserId = crypto.randomUUID();
+        await tx.user.create({
+          data: {
+            id: newUserId,
+            name: input.fullName,
+            email: input.email.toLowerCase(),
+            emailVerified: false,
+            phone: input.phone,
+            role: UserRole.CUSTOMER,
+            isActive: true,
+            accounts: {
+              create: {
+                id: crypto.randomUUID(),
+                accountId: newUserId,
+                providerId: "credential",
+                password: precomputedPasswordHash,
+              },
+            },
+          },
+        });
+        linkedUserId = newUserId;
+      }
+
       const app = await tx.sellerApplication.create({
         data: {
           applicationNumber,
-          userId: resolvedUserId,
+          userId: linkedUserId,
           fullName: input.fullName,
           email: input.email.toLowerCase(),
           phone: input.phone,
@@ -483,10 +520,18 @@ export class ApplicationService {
           where: { id: targetUser.id },
           data: {
             role: UserRole.SELLER,
+            emailVerified: true,
             phone: targetUser.phone ?? app.phone,
           },
         });
       }
+
+      const hasCredentialAccount = Boolean(
+        await tx.account.findFirst({
+          where: { userId: targetUser.id, providerId: "credential" },
+          select: { id: true },
+        })
+      );
 
       const baseSlug = slugify(app.storeName) || `store-${Date.now()}`;
       const existingSlug = await tx.sellerStore.findUnique({
@@ -572,6 +617,7 @@ export class ApplicationService {
         application: updatedApp,
         seller,
         user: targetUser,
+        needsPasswordSetup: !hasCredentialAccount,
       };
     });
 
@@ -610,6 +656,18 @@ export class ApplicationService {
           sellerId: result.seller.id,
           dashboardUrl: `${publicEnv.appUrl}${ROUTES.sellerDashboard}`,
         }),
+        ...(result.needsPasswordSetup
+          ? [
+              auth.api
+                .requestPasswordReset({
+                  body: {
+                    email: result.user.email,
+                    redirectTo: `${publicEnv.appUrl}${ROUTES.resetPassword}`,
+                  },
+                })
+                .catch(() => undefined),
+            ]
+          : []),
       ]);
     } else if (result.kind === "REJECTED") {
       await dispatchCrmEmail({

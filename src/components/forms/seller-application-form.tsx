@@ -55,6 +55,8 @@ export function SellerApplicationForm({
       fullName: defaultUser?.name ?? "",
       email: defaultUser?.email ?? "",
       phone: defaultUser?.phone ?? "",
+      password: "",
+      confirmPassword: "",
       existingCustomerId: defaultUser?.id ?? "",
       businessName: "",
       storeName: "",
@@ -102,6 +104,26 @@ export function SellerApplicationForm({
   }
 
   async function onSubmit(values: SubmitSellerApplicationInput) {
+    if (!defaultUser) {
+      const pw = values.password ?? "";
+      if (pw.length < 8) {
+        form.setError("password", {
+          type: "manual",
+          message: "Please create a password (at least 8 characters) to sign in later",
+        });
+        toast.error("Please set an account password (minimum 8 characters).");
+        return;
+      }
+      if (pw !== (values.confirmPassword ?? "")) {
+        form.setError("confirmPassword", {
+          type: "manual",
+          message: "Passwords do not match",
+        });
+        toast.error("Passwords do not match.");
+        return;
+      }
+    }
+
     try {
       const res = await fetch("/api/seller/applications", {
         method: "POST",
@@ -221,6 +243,53 @@ export function SellerApplicationForm({
               {...form.register("existingCustomerId")}
             />
           </div>
+
+          {!defaultUser ? (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="seller-password">Account Password *</Label>
+                <Input
+                  id="seller-password"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Minimum 8 characters"
+                  {...form.register("password")}
+                />
+                {errors.password ? (
+                  <p className="text-xs text-destructive">
+                    {errors.password.message}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Used with your email to sign in once approved.
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="seller-confirm-password">
+                  Confirm Password *
+                </Label>
+                <Input
+                  id="seller-confirm-password"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Re-enter password"
+                  {...form.register("confirmPassword")}
+                />
+                {errors.confirmPassword ? (
+                  <p className="text-xs text-destructive">
+                    {errors.confirmPassword.message}
+                  </p>
+                ) : null}
+              </div>
+            </>
+          ) : (
+            <p className="sm:col-span-2 text-xs text-muted-foreground">
+              Signed in as <strong>{defaultUser.email}</strong>. Once approved,
+              you will continue signing in with your existing account password.
+            </p>
+          )}
         </CardContent>
       </Card>
 

@@ -209,6 +209,7 @@ export function AdminProductsClient({
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1.5">
                         {p.status === "PENDING_REVIEW" ||
+                        p.status === "APPROVED" ||
                         p.status === "DRAFT" ||
                         p.status === "REJECTED" ? (
                           <Button
@@ -216,7 +217,7 @@ export function AdminProductsClient({
                             disabled={loading}
                             onClick={() => void moderate(p.id, "APPROVE")}
                           >
-                            Approve
+                            Approve &amp; Publish
                           </Button>
                         ) : null}
                         {p.status === "PENDING_REVIEW" ||
