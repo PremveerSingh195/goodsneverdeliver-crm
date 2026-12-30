@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import {
   DeleteObjectCommand,
+  GetObjectCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -250,4 +251,29 @@ export async function uploadMediaBuffer(
 
 export async function deleteStorageAsset(objectKey: string): Promise<void> {
   await activeMediaAdapter.deleteAsset(objectKey);
+}
+
+export async function getMediaObject(objectKey: string): Promise<{
+  bytes: Uint8Array;
+  contentType: string;
+}> {
+  const { client, bucket, publicBaseUrl } = getS3Client();
+  const key = resolveDeleteKey(objectKey, publicBaseUrl);
+  if (!key) {
+    throw new ExternalServiceError("Invalid S3 object key");
+  }
+  const response = await client.send(
+    new GetObjectCommand({
+      Bucket: bucket,
+      Key: key,
+    })
+  );
+  if (!response.Body) {
+    throw new ExternalServiceError("S3 object returned empty body");
+  }
+  const bytes = await response.Body.transformToByteArray();
+  return {
+    bytes,
+    contentType: response.ContentType ?? "application/octet-stream",
+  };
 }

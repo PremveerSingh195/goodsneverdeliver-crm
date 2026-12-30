@@ -342,7 +342,7 @@ export function AdminApplicationsClient({
                             </div>
                           </div>
                           <a
-                            href={doc.fileUrl}
+                            href={`/api/documents/${encodeURIComponent(doc.id)}/file`}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
